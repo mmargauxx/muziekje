@@ -1,36 +1,49 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Muziekje — Spotify → Qobuz migratie
 
-## Getting Started
+Lokale tool om je volledige Spotify-bibliotheek (playlists, liked songs, opgeslagen
+albums en gevolgde artiesten) **eenmalig** over te zetten naar Qobuz. Draait alleen op je
+eigen machine; je credentials gaan nergens heen behalve de officiële Spotify-API en de
+Qobuz-API.
 
-First, run the development server:
+## Hoe het werkt
+
+1. **Spotify verbinden** — OAuth (PKCE), read-only scopes.
+2. **Qobuz verbinden** — login met je gewone Qobuz-account.
+3. **Ophalen** — je hele bibliotheek wordt lokaal in SQLite opgeslagen, inclusief ISRC-codes.
+4. **Matchen** — elk nummer wordt in Qobuz gezocht: eerst op **ISRC** (betrouwbaar), anders
+   fuzzy op artiest + titel + duur, met een confidence-score.
+5. **Review** — onzekere matches kijk je na en kies je de juiste, of sla je over.
+6. **Overzetten** — favorieten + playlists worden in Qobuz aangemaakt. Idempotent: opnieuw
+   draaien voegt niets dubbel toe.
+
+## Setup
 
 ```bash
+npm install
+cp .env.local.example .env.local   # vul SPOTIFY_CLIENT_ID in
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open daarna http://127.0.0.1:3000
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+### Spotify-app aanmaken
+1. Ga naar https://developer.spotify.com/dashboard en maak een app.
+2. Voeg deze **Redirect URI** exact toe:
+   `http://127.0.0.1:3000/api/auth/spotify/callback`
+3. Kopieer de Client ID naar `SPOTIFY_CLIENT_ID` in `.env.local`. (Geen client secret nodig —
+   we gebruiken PKCE.)
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+### Qobuz
+Geen registratie nodig. Je logt in de UI in met je Qobuz e-mail + wachtwoord. De `app_id`
+wordt automatisch uit de Qobuz-webplayer gehaald; lukt dat niet, zet dan `QOBUZ_APP_ID`
+handmatig in `.env.local`.
 
-## Learn More
+## Let op
+- De Qobuz-kant gebruikt de **officieuze** API (zoals Soundiiz/streamrip). Dat werkt prima
+  voor persoonlijk gebruik maar kan wijzigen. Bij fouten: opnieuw verbinden of `app_id`
+  handmatig zetten.
+- Niet elk nummer staat in Qobuz (catalogusverschillen). Die zie je in de review-stap.
 
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## Stack
+Next.js (App Router) · TypeScript · better-sqlite3 · Tailwind.
+Lokale state staat in `data/migration.db` (gitignored). Verwijder die map voor een schone start.
